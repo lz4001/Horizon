@@ -1,0 +1,41 @@
+name: Horizon Daily Briefing
+on:
+  schedule:
+    # UTC 时间，北京时间早上8点 = UTC 0点
+    - cron: "0 0 * * *"
+  workflow_dispatch: # 这个很重要！可以手动点按钮测试
+
+jobs:
+  run-horizon:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Run Horizon
+        env:
+          LLM_PROVIDER: ${{ secrets.LLM_PROVIDER }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+        run: uv run horizon
+
+      - name: Commit and push output
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+          git add output/
+          git commit -m "Auto update briefing $(date +'%Y-%m-%d')" || echo "No new changes"
+          git push
